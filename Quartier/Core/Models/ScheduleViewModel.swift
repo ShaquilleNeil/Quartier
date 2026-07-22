@@ -35,12 +35,19 @@ class ScheduleViewModel: ObservableObject {
     func loadEvents() {
         guard let uid = Auth.auth().currentUser?.uid else { return }
         
+        // No server-side order(by:) — combined with the equality filter it requires a
+        // composite index; sorting locally keeps the query index-free on any Firebase project.
         listener = db.collection("schedules")
             .whereField("landlordId", isEqualTo: uid)
-            .order(by: "startAt", descending: false)
             .addSnapshotListener { snapshot, error in
+                if let error = error {
+                    print("Schedule listener error:", error.localizedDescription)
+                    return
+                }
                 guard let documents = snapshot?.documents else { return }
-                self.events = documents.compactMap { try? $0.data(as: ScheduleEvent.self) }
+                self.events = documents
+                    .compactMap { try? $0.data(as: ScheduleEvent.self) }
+                    .sorted { $0.startAt < $1.startAt }
             }
     }
     
@@ -49,13 +56,21 @@ class ScheduleViewModel: ObservableObject {
         
         listener = db.collection("schedules")
             .whereField("listingIds", arrayContains: listingId)
-            .addSnapshotListener { snapshot, _ in
+            .addSnapshotListener { snapshot, error in
+                if let error = error {
+                    print("Tenant schedule listener error:", error.localizedDescription)
+                    return
+                }
                 self.mergeTenantEvents(snapshot: snapshot)
             }
-            
+
         scopeAllListener = db.collection("schedules")
             .whereField("scopeAll", isEqualTo: true)
-            .addSnapshotListener { snapshot, _ in
+            .addSnapshotListener { snapshot, error in
+                if let error = error {
+                    print("Tenant schedule listener error:", error.localizedDescription)
+                    return
+                }
                 self.mergeTenantEvents(snapshot: snapshot)
             }
     }
