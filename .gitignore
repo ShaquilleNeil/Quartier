@@ -8,3 +8,6 @@ user285973/
 # Xcode user-specific files
 xcuserdata/
 *.xcuserstate
+
+# Firebase config (keep local, do not commit)
+GoogleService-Info.plist
